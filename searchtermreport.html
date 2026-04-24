@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amazon Ads Intelligence Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #0b0e14;
+  --bg2: #111520;
+  --bg3: #161b27;
+  --card: #13182200;
+  --card-solid: #161b27;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --accent: #00e5a0;
+  --accent2: #ff6b6b;
+  --accent3: #ffd166;
+  --accent4: #4ecdc4;
+  --accent5: #a78bfa;
+  --text: #f0f2f7;
+  --text2: #8892a4;
+  --text3: #5a6275;
+  --green: #00e5a0;
+  --red: #ff6b6b;
+  --amber: #ffd166;
+  --blue: #4ecdc4;
+  --purple: #a78bfa;
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --r: 12px;
+  --r2: 8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: #2a3147; border-radius: 3px; }
+
+/* LAYOUT */
+.app { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+/* TOPBAR */
+.topbar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.logo { font-family: var(--font-head); font-size: 18px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 10px; }
+.logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.status-badge { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.status-badge.no-data { background: rgba(255,255,255,.05); color: var(--text3); border: 1px solid var(--border); }
+.status-badge.loaded { background: rgba(0,229,160,.1); color: var(--accent); border: 1px solid rgba(0,229,160,.25); }
+.upload-btn {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  padding: 8px 18px;
+  border-radius: var(--r2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  transition: opacity .2s, transform .1s;
+}
+.upload-btn:hover { opacity: .9; transform: translateY(-1px); }
+.upload-btn:active { transform: scale(.98); }
+
+/* UPLOAD ZONE */
+#uploadZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 60px);
+  padding: 40px;
+  background: radial-gradient(ellipse 60% 50% at 50% 60%, rgba(0,229,160,.04) 0%, transparent 70%);
+}
+.upload-card {
+  border: 2px dashed rgba(0,229,160,.3);
+  border-radius: 20px;
+  padding: 64px 48px;
+  text-align: center;
+  cursor: pointer;
+  max-width: 560px;
+  width: 100%;
+  transition: border-color .2s, background .2s;
+  background: rgba(0,229,160,.02);
+}
+.upload-card:hover, .upload-card.drag { border-color: var(--accent); background: rgba(0,229,160,.05); }
+.upload-icon {
+  width: 72px; height: 72px;
+  background: rgba(0,229,160,.1);
+  border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 24px;
+  font-size: 32px;
+}
+.upload-card h2 { font-family: var(--font-head); font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+.upload-card p { color: var(--text2); font-size: 14px; margin-bottom: 24px; line-height: 1.7; }
+.upload-formats { display: flex; gap: 8px; justify-content: center; }
+.fmt-tag { padding: 4px 12px; background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 20px; font-size: 12px; color: var(--text2); }
+#fileInput { display: none; }
+
+/* MAIN DASHBOARD */
+#dashboard { display: none; padding: 24px 28px; }
+
+/* FILTERS BAR */
+.filters-bar {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.filter-group { display: flex; flex-direction: column; gap: 4px; }
+.filter-label { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.filter-select, .filter-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  color: var(--text);
+  padding: 6px 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  min-width: 140px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color .15s;
+}
+.filter-select:hover, .filter-input:hover { border-color: var(--border2); }
+.filter-select:focus, .filter-input:focus { border-color: rgba(0,229,160,.4); }
+.filter-date-range { display: flex; gap: 6px; align-items: center; }
+.date-sep { color: var(--text3); font-size: 11px; }
+.filter-input[type=date] { min-width: 130px; }
+.reset-btn {
+  background: rgba(255,107,107,.1);
+  border: 1px solid rgba(255,107,107,.2);
+  color: var(--red);
+  border-radius: var(--r2);
+  padding: 6px 14px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 14px;
+  transition: background .15s;
+}
+.reset-btn:hover { background: rgba(255,107,107,.2); }
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.af-chip { padding: 3px 10px; background: rgba(0,229,160,.1); border: 1px solid rgba(0,229,160,.2); border-radius: 20px; font-size: 11px; color: var(--accent); display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.af-chip:hover { background: rgba(0,229,160,.18); }
+
+/* KPI GRID */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s, transform .15s;
+  cursor: default;
+}
+.kpi-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--kpi-color, var(--accent));
+  border-radius: var(--r) var(--r) 0 0;
+}
+.kpi-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; margin-bottom: 8px; }
+.kpi-value { font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--text); line-height: 1.1; margin-bottom: 6px; }
+.kpi-delta { font-size: 12px; display: flex; align-items: center; gap: 4px; }
+.kpi-delta.pos { color: var(--green); }
+.kpi-delta.neg { color: var(--red); }
+.kpi-delta.neutral { color: var(--text3); }
+.kpi-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.kpi-icon { position: absolute; right: 16px; top: 16px; font-size: 20px; opacity: .25; }
+
+/* CHARTS GRID */
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.charts-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.charts-grid.full { grid-template-columns: 1fr; }
+.charts-grid.w2-1 { grid-template-columns: 2fr 1fr; }
+
+.chart-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  overflow: hidden;
+}
+.chart-card.span2 { grid-column: span 2; }
+.chart-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+.chart-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; color: var(--text); }
+.chart-subtitle { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.chart-actions { display: flex; gap: 6px; }
+.chart-pill {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font-body);
+  transition: all .15s;
+}
+.chart-pill.active, .chart-pill:hover { background: rgba(0,229,160,.1); border-color: rgba(0,229,160,.3); color: var(--accent); }
+
+/* SECTION HEADER */
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.section-title { font-family: var(--font-head); font-size: 16px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; display: block; width: 4px; height: 18px; background: var(--accent); border-radius: 2px; }
+
+/* DATA TABLE */
+.table-wrap { overflow: auto; border-radius: var(--r2); }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+table.data-table thead th {
+  background: var(--bg3);
+  color: var(--text3);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0;
+  cursor: pointer;
+  user-select: none;
+}
+table.data-table thead th:hover { color: var(--text); }
+table.data-table tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+table.data-table tbody tr:hover { background: rgba(255,255,255,.03); }
+table.data-table tbody td { padding: 9px 14px; color: var(--text); }
+.pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.pill.green { background: rgba(0,229,160,.12); color: var(--green); }
+.pill.red { background: rgba(255,107,107,.12); color: var(--red); }
+.pill.amber { background: rgba(255,209,102,.12); color: var(--amber); }
+.pill.blue { background: rgba(78,205,196,.12); color: var(--blue); }
+.pill.purple { background: rgba(167,139,250,.12); color: var(--purple); }
+
+/* PROGRESS BAR */
+.pbar-wrap { display: flex; align-items: center; gap: 8px; }
+.pbar { height: 6px; background: rgba(255,255,255,.07); border-radius: 3px; flex: 1; overflow: hidden; min-width: 60px; }
+.pbar-fill { height: 100%; border-radius: 3px; }
+
+/* DEEP ANALYSIS */
+.analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.insight-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 18px 20px;
+}
+.insight-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.insight-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  background: rgba(255,255,255,.02);
+  border-radius: var(--r2);
+  border: 1px solid var(--border);
+  transition: border-color .15s;
+}
+.insight-item:hover { border-color: var(--border2); }
+.insight-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.insight-icon.green { background: rgba(0,229,160,.12); }
+.insight-icon.red { background: rgba(255,107,107,.12); }
+.insight-icon.amber { background: rgba(255,209,102,.12); }
+.insight-icon.blue { background: rgba(78,205,196,.12); }
+.insight-text { flex: 1; }
+.insight-text strong { display: block; font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.insight-text span { font-size: 11px; color: var(--text2); line-height: 1.5; }
+
+/* WASTE METER */
+.waste-meter { margin: 12px 0; }
+.waste-bar-wrap { height: 24px; background: rgba(255,255,255,.05); border-radius: 6px; overflow: hidden; position: relative; }
+.waste-bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--red), #ff9999); transition: width 1s; display: flex; align-items: center; padding-left: 10px; }
+.waste-bar-ok { position: absolute; right: 0; top: 0; height: 100%; background: rgba(0,229,160,.2); }
+.waste-pct-label { font-size: 11px; font-weight: 600; color: #fff; }
+
+/* SCORE RING */
+.score-area { display: flex; align-items: center; gap: 24px; padding: 16px 0; }
+.score-ring-wrap { position: relative; width: 100px; height: 100px; flex-shrink: 0; }
+.score-ring-wrap svg { transform: rotate(-90deg); }
+.score-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.score-label .score-num { font-family: var(--font-head); font-size: 22px; font-weight: 800; }
+.score-label .score-sub { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.score-details { flex: 1; }
+.score-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.score-row:last-child { border-bottom: none; }
+.score-row .sr-label { color: var(--text2); }
+.score-row .sr-val { font-weight: 600; }
+
+/* TABS */
+.tab-nav { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
+.tab-btn {
+  padding: 10px 18px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .15s;
+  margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* NGRAM */
+.ngram-section { margin-bottom: 16px; }
+.ngram-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+.ngram-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ngram-tag {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  cursor: pointer;
+  transition: all .15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.ngram-tag:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,229,160,.05); }
+.ngram-count { font-size: 10px; padding: 1px 6px; background: rgba(255,255,255,.08); border-radius: 10px; }
+
+/* SEARCH */
+.search-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  color: var(--text);
+  padding: 8px 12px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  outline: none;
+  width: 240px;
+  transition: border-color .15s;
+}
+.search-input::placeholder { color: var(--text3); }
+.search-input:focus { border-color: rgba(0,229,160,.4); }
+
+/* PAGINATION */
+.pagination { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.page-info { font-size: 12px; color: var(--text3); }
+.page-btns { display: flex; gap: 4px; }
+.page-btn {
+  padding: 5px 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  color: var(--text2);
+  font-size: 12px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: all .15s;
+}
+.page-btn:hover, .page-btn.active { background: rgba(0,229,160,.1); border-color: rgba(0,229,160,.3); color: var(--accent); }
+.page-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+/* TIMELINE SLIDER */
+.timeline-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 18px 20px; margin-bottom: 20px; }
+.timeline-label { font-size: 11px; color: var(--text3); margin-bottom: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.timeline-dates { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin-top: 8px; }
+.timeline-current { display: flex; justify-content: center; margin-top: 6px; font-size: 12px; color: var(--accent); font-weight: 600; }
+input[type=range].timeline-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 4px;
+}
+
+/* ACOS INDICATOR */
+.acos-indicator { display: flex; align-items: center; gap: 6px; }
+.acos-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* RESPONSIVE */
+@media (max-width: 900px) {
+  .charts-grid { grid-template-columns: 1fr; }
+  .charts-grid.three { grid-template-columns: 1fr; }
+  .charts-grid.w2-1 { grid-template-columns: 1fr; }
+  .chart-card.span2 { grid-column: span 1; }
+  .analysis-grid { grid-template-columns: 1fr; }
+  #dashboard { padding: 16px; }
+}
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .topbar { padding: 0 16px; }
+}
+
+/* LOADING */
+.loading-overlay {
+  position: fixed; inset: 0;
+  background: rgba(11,14,20,.9);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+  flex-direction: column; gap: 16px;
+}
+.loading-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid rgba(0,229,160,.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 14px; color: var(--text2); }
+
+/* FADE IN */
+.fade-in { animation: fadeIn .4s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* TOP SUMMARY STRIP */
+.summary-strip {
+  background: linear-gradient(135deg, rgba(0,229,160,.08) 0%, rgba(78,205,196,.05) 100%);
+  border: 1px solid rgba(0,229,160,.15);
+  border-radius: var(--r);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.strip-item { text-align: center; }
+.strip-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.strip-value { font-family: var(--font-head); font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+/* TOOLTIP CUSTOM */
+.tooltip-hint { font-size: 10px; color: var(--text3); font-style: italic; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <span class="logo-dot"></span>
+    Ads Intelligence
+  </div>
+  <div class="topbar-right">
+    <span class="status-badge no-data" id="statusBadge">No data loaded</span>
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+      ↑ Upload Report
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+  </div>
+</div>
+
+<!-- UPLOAD ZONE -->
+<div id="uploadZone">
+  <div class="upload-card" id="dropZone">
+    <div class="upload-icon">📊</div>
+    <h2>Upload Your Amazon Ads Report</h2>
+    <p>Drop your Sponsored Products Search Term report here.<br>Instant KPIs, deep analysis, charts & slicers — all in-browser.</p>
+    <div class="upload-formats">
+      <span class="fmt-tag">XLSX</span>
+      <span class="fmt-tag">XLS</span>
+      <span class="fmt-tag">CSV</span>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+
+  <!-- FILTERS -->
+  <div class="filters-bar">
+    <div class="filter-group">
+      <div class="filter-label">Campaign</div>
+      <select class="filter-select" id="fCampaign"><option value="">All Campaigns</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Match Type</div>
+      <select class="filter-select" id="fMatch"><option value="">All Match Types</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Ad Group</div>
+      <select class="filter-select" id="fAdGroup"><option value="">All Ad Groups</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Country</div>
+      <select class="filter-select" id="fCountry"><option value="">All Countries</option></select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Date Range</div>
+      <div class="filter-date-range">
+        <input type="date" class="filter-input" id="fDateFrom">
+        <span class="date-sep">→</span>
+        <input type="date" class="filter-input" id="fDateTo">
+      </div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">ACOS Filter</div>
+      <select class="filter-select" id="fAcos">
+        <option value="">All</option>
+        <option value="good">Efficient (&lt;40%)</option>
+        <option value="ok">Moderate (40–70%)</option>
+        <option value="bad">High (&gt;70%)</option>
+        <option value="zero">Zero orders</option>
+      </select>
+    </div>
+    <button class="reset-btn" onclick="resetFilters()">✕ Reset</button>
+  </div>
+
+  <!-- ACTIVE FILTERS -->
+  <div class="active-filters" id="activeFilters" style="display:none"></div>
+
+  <!-- SUMMARY STRIP -->
+  <div class="summary-strip" id="summaryStrip"></div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- TABS -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('overview',this)">Overview</button>
+    <button class="tab-btn" onclick="switchTab('performance',this)">Performance</button>
+    <button class="tab-btn" onclick="switchTab('waste',this)">Wasted Spend</button>
+    <button class="tab-btn" onclick="switchTab('campaigns',this)">Campaigns</button>
+    <button class="tab-btn" onclick="switchTab('terms',this)">Search Terms</button>
+    <button class="tab-btn" onclick="switchTab('ngrams',this)">N-Gram Analysis</button>
+    <button class="tab-btn" onclick="switchTab('deepanalysis',this)">Deep Analysis</button>
+  </div>
+
+  <!-- TAB: OVERVIEW -->
+  <div class="tab-pane active" id="tab-overview">
+    <div class="charts-grid w2-1">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Daily Spend vs Sales Timeline</div>
+            <div class="chart-subtitle">Aggregated by date across all campaigns</div>
+          </div>
+          <div class="chart-actions">
+            <button class="chart-pill active" onclick="toggleMetric(this,'spend')">Spend</button>
+            <button class="chart-pill active" onclick="toggleMetric(this,'sales')">Sales</button>
+          </div>
+        </div>
+        <div style="position:relative;height:260px"><canvas id="timelineChart" role="img" aria-label="Daily spend vs sales timeline"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Spend Distribution</div>
+            <div class="chart-subtitle">By match type</div>
+          </div>
+        </div>
+        <div style="position:relative;height:260px"><canvas id="matchPieChart" role="img" aria-label="Spend by match type"></canvas></div>
+      </div>
+    </div>
+    <div class="charts-grid three">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">ACOS by Match Type</div></div></div>
+        <div style="position:relative;height:200px"><canvas id="matchAcosChart" role="img" aria-label="ACOS by match type"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">CTR vs CVR</div><div class="chart-subtitle">Click-through vs conversion rate</div></div></div>
+        <div style="position:relative;height:200px"><canvas id="ctrCvrChart" role="img" aria-label="CTR vs CVR comparison"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Orders Distribution</div><div class="chart-subtitle">Converting vs non-converting</div></div></div>
+        <div style="position:relative;height:200px"><canvas id="orderDistChart" role="img" aria-label="Orders distribution donut"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: PERFORMANCE -->
+  <div class="tab-pane" id="tab-performance">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Daily ACOS Trend</div><div class="chart-subtitle">Advertising Cost of Sales over time</div></div></div>
+        <div style="position:relative;height:240px"><canvas id="acosTimeChart" role="img" aria-label="ACOS trend over time"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">CPC Trend</div><div class="chart-subtitle">Cost per click by date</div></div></div>
+        <div style="position:relative;height:240px"><canvas id="cpcTimeChart" role="img" aria-label="CPC trend over time"></canvas></div>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Impressions vs Clicks</div></div></div>
+        <div style="position:relative;height:240px"><canvas id="impClickChart" role="img" aria-label="Impressions vs clicks bar chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">ROAS by Campaign</div><div class="chart-subtitle">Return on ad spend — higher is better</div></div></div>
+        <div style="position:relative;height:240px"><canvas id="roasChart" role="img" aria-label="ROAS by campaign bar chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: WASTE -->
+  <div class="tab-pane" id="tab-waste">
+    <div class="analysis-grid">
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">Wasted Spend Meter</div><div class="chart-subtitle">Budget spent with zero conversions</div></div></div>
+        <div class="waste-meter" id="wasteMeter"></div>
+        <div style="position:relative;height:200px;margin-top:16px"><canvas id="wasteByMatchChart" role="img" aria-label="Wasted spend by match type"></canvas></div>
+      </div>
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">Top 10 Wasted Terms</div><div class="chart-subtitle">Zero orders, highest spend</div></div></div>
+        <div style="position:relative;height:280px"><canvas id="topWasteChart" role="img" aria-label="Top wasted search terms"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Zero-Order Search Terms</div><div class="chart-subtitle">All terms with spend but no conversions — add as negative keywords</div></div>
+        <input type="text" class="search-input" id="wasteSearch" placeholder="Search terms..." oninput="filterWasteTable()">
+      </div>
+      <div class="table-wrap" style="max-height:360px">
+        <table class="data-table" id="wasteTable">
+          <thead><tr>
+            <th onclick="sortTable('wasteTable',0)">Search Term ↕</th>
+            <th onclick="sortTable('wasteTable',1)">Campaign ↕</th>
+            <th onclick="sortTable('wasteTable',2)">Match Type ↕</th>
+            <th onclick="sortTable('wasteTable',3)">Spend ↕</th>
+            <th onclick="sortTable('wasteTable',4)">Clicks ↕</th>
+            <th onclick="sortTable('wasteTable',5)">Impressions ↕</th>
+            <th>Action</th>
+          </tr></thead>
+          <tbody id="wasteTbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="wastePagination"></div>
+    </div>
+  </div>
+
+  <!-- TAB: CAMPAIGNS -->
+  <div class="tab-pane" id="tab-campaigns">
+    <div class="charts-grid w2-1">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Campaign ACOS Ranking</div><div class="chart-subtitle">Sorted by spend — color indicates efficiency</div></div></div>
+        <div style="position:relative;" id="campChartWrap"><canvas id="campAcosChart" role="img" aria-label="Campaign ACOS horizontal bar chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Budget Share</div></div></div>
+        <div style="position:relative;height:300px"><canvas id="campSpendPie" role="img" aria-label="Campaign spend pie chart"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Campaign Performance Table</div></div>
+        <input type="text" class="search-input" id="campSearch" placeholder="Search campaigns..." oninput="filterCampTable()">
+      </div>
+      <div class="table-wrap" style="max-height:380px">
+        <table class="data-table" id="campTable">
+          <thead><tr>
+            <th onclick="sortTable('campTable',0)">Campaign ↕</th>
+            <th onclick="sortTable('campTable',1)">Spend ↕</th>
+            <th onclick="sortTable('campTable',2)">Sales ↕</th>
+            <th onclick="sortTable('campTable',3)">Orders ↕</th>
+            <th onclick="sortTable('campTable',4)">ACOS ↕</th>
+            <th onclick="sortTable('campTable',5)">ROAS ↕</th>
+            <th onclick="sortTable('campTable',6)">CTR ↕</th>
+            <th onclick="sortTable('campTable',7)">CVR ↕</th>
+            <th>Status</th>
+          </tr></thead>
+          <tbody id="campTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: SEARCH TERMS -->
+  <div class="tab-pane" id="tab-terms">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Top Converting Terms</div><div class="chart-subtitle">By total orders</div></div></div>
+        <div style="position:relative;" id="topTermsWrap"><canvas id="topTermsChart" role="img" aria-label="Top converting search terms"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Spend vs Sales Scatter</div><div class="chart-subtitle">Top 40 search terms by spend</div></div></div>
+        <div style="position:relative;height:300px"><canvas id="scatterChart" role="img" aria-label="Spend vs sales scatter plot"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">All Search Terms</div><div class="chart-subtitle">Full performance breakdown</div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="filter-select" id="termSortBy" onchange="renderTermsTable()" style="min-width:130px">
+            <option value="spend">Sort by Spend</option>
+            <option value="orders">Sort by Orders</option>
+            <option value="sales">Sort by Sales</option>
+            <option value="acos">Sort by ACOS</option>
+            <option value="clicks">Sort by Clicks</option>
+          </select>
+          <input type="text" class="search-input" id="termSearch" placeholder="Search terms..." oninput="renderTermsTable()">
+        </div>
+      </div>
+      <div class="table-wrap" style="max-height:400px">
+        <table class="data-table" id="termsTable">
+          <thead><tr>
+            <th>Search Term</th>
+            <th>Campaign</th>
+            <th onclick="sortTable('termsTable',2)">Impressions ↕</th>
+            <th onclick="sortTable('termsTable',3)">Clicks ↕</th>
+            <th onclick="sortTable('termsTable',4)">Spend ↕</th>
+            <th onclick="sortTable('termsTable',5)">Sales ↕</th>
+            <th onclick="sortTable('termsTable',6)">Orders ↕</th>
+            <th onclick="sortTable('termsTable',7)">ACOS ↕</th>
+            <th onclick="sortTable('termsTable',8)">CVR ↕</th>
+            <th>Intent</th>
+          </tr></thead>
+          <tbody id="termsTbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="termsPagination"></div>
+    </div>
+  </div>
+
+  <!-- TAB: NGRAMS -->
+  <div class="tab-pane" id="tab-ngrams">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Top Single Keywords</div><div class="chart-subtitle">Frequency across all search terms</div></div></div>
+        <div style="position:relative;height:280px"><canvas id="ngram1Chart" role="img" aria-label="Top single keywords bar chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div><div class="chart-title">Top 2-Word Phrases</div></div></div>
+        <div style="position:relative;height:280px"><canvas id="ngram2Chart" role="img" aria-label="Top 2-word phrases bar chart"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-bottom:16px">
+      <div class="chart-header"><div><div class="chart-title">Top 3-Word Phrases</div></div></div>
+      <div style="position:relative;height:240px"><canvas id="ngram3Chart" role="img" aria-label="Top 3-word phrases bar chart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Keyword Intent Cloud</div><div class="chart-subtitle">Click a keyword to filter search terms</div></div></div>
+      <div id="ngramCloud"></div>
+    </div>
+  </div>
+
+  <!-- TAB: DEEP ANALYSIS -->
+  <div class="tab-pane" id="tab-deepanalysis">
+    <div class="analysis-grid">
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">Account Health Score</div></div></div>
+        <div class="score-area" id="scoreArea"></div>
+      </div>
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">AI-Generated Insights</div><div class="chart-subtitle">Auto-detected from your data</div></div></div>
+        <ul class="insight-list" id="insightList"></ul>
+      </div>
+    </div>
+    <div class="analysis-grid">
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">Match Type Efficiency Matrix</div></div></div>
+        <div style="position:relative;height:260px"><canvas id="efficiencyChart" role="img" aria-label="Match type efficiency bubble chart"></canvas></div>
+      </div>
+      <div class="insight-card">
+        <div class="chart-header"><div><div class="chart-title">Spend-to-Orders Heatmap</div><div class="chart-subtitle">Top campaigns × performance buckets</div></div></div>
+        <div style="overflow:auto"><div id="heatmapGrid"></div></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Recommendations Engine</div><div class="chart-subtitle">Prioritized action items to improve performance</div></div></div>
+      <div id="recommendations" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"></div>
+    </div>
+  </div>
+
+</div><!-- end dashboard -->
+</div><!-- end app -->
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loadingText">Parsing your report...</div>
+</div>
+
+<script>
+let RAW = [], FILTERED = [], CHARTS = {};
+const STOPWORDS = new Set(['for','the','and','with','in','of','to','a','an','is','i','on','at','by','from','or','as','its']);
+const COLORS = ['#00e5a0','#4ecdc4','#a78bfa','#ffd166','#ff6b6b','#06d6a0','#118ab2','#ef476f','#ffd166','#26547c','#83c5be','#f4a261','#e76f51','#2a9d8f','#e9c46a'];
+let termPage=1, wastePage=1, termsPerPage=25, wastePerPage=25;
+let sortDir = {};
+
+// FILE HANDLING
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');loadFile(e.dataTransfer.files[0])});
+document.getElementById('dropZone').addEventListener('click',()=>document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change',e=>loadFile(e.target.files[0]));
+
+function loadFile(file) {
+  if (!file) return;
+  showLoading('Parsing report...');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      let rows;
+      if (file.name.endsWith('.csv')) {
+        const text = new TextDecoder().decode(e.target.result);
+        const wb = XLSX.read(text, {type:'string'});
+        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+      } else {
+        const wb = XLSX.read(e.target.result, {type:'array', cellDates:true});
+        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false});
+      }
+      showLoading('Processing data...');
+      setTimeout(()=>{
+        RAW = parseRows(rows);
+        FILTERED = [...RAW];
+        buildFilters();
+        document.getElementById('uploadZone').style.display='none';
+        document.getElementById('dashboard').style.display='block';
+        document.getElementById('statusBadge').className='status-badge loaded';
+        document.getElementById('statusBadge').textContent=`${RAW.length.toLocaleString()} rows loaded`;
+        renderAll();
+        hideLoading();
+      }, 50);
+    } catch(err) {
+      hideLoading();
+      alert('Error reading file: '+err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseRows(rows) {
+  if (!rows.length) return [];
+  const k = Object.keys(rows[0]);
+  const col = name => k.find(c=>c.toLowerCase().includes(name.toLowerCase()))||'';
+  const C = {
+    startDate: col('start date'), endDate: col('end date'),
+    campaign: col('campaign name'), adGroup: col('ad group name'),
+    country: col('country'), targeting: col('targeting'),
+    match: col('match type'), term: col('customer search term'),
+    impr: col('impressions'), clicks: col('clicks'),
+    ctr: col('click-through'), cpc: col('cost per click'),
+    spend: col('spend'), sales: col('14 day total sales'),
+    acos: col('acos'), roas: col('roas'),
+    orders: col('orders'), units: col('units'),
+    cvr: col('conversion rate'),
+    advUnits: col('advertised asin units'),
+    haloUnits: col('brand halo asin units'),
+    advSales: col('advertised asin sales'),
+    haloSales: col('brand halo asin sales')
+  };
+  return rows.map(r=>{
+    const n=s=>parseFloat((s+'').replace(/[₹$,%]/g,'').trim())||0;
+    const spend=n(r[C.spend]), sales=n(r[C.sales]);
+    const orders=n(r[C.orders]), clicks=n(r[C.clicks]), impr=n(r[C.impr]);
+    const computedAcos = sales>0 ? spend/sales*100 : (spend>0?999:0);
+    const computedRoas = spend>0 ? sales/spend : 0;
+    const computedCvr = clicks>0 ? orders/clicks*100 : 0;
+    const dateStr = r[C.startDate]||'';
+    const dateObj = dateStr ? new Date(dateStr) : null;
+    return {
+      date: dateObj,
+      dateStr: dateObj ? dateObj.toISOString().slice(0,10) : '',
+      campaign: (r[C.campaign]||'').trim(),
+      adGroup: (r[C.adGroup]||'').trim(),
+      country: (r[C.country]||'').trim(),
+      match: (r[C.match]||'-').trim(),
+      term: (r[C.term]||'').trim(),
+      impr, clicks, ctr: n(r[C.ctr]),
+      cpc: n(r[C.cpc]), spend, sales,
+      acos: computedAcos, roas: computedRoas,
+      orders, units: n(r[C.units]),
+      cvr: computedCvr,
+      advSales: n(r[C.advSales]), haloSales: n(r[C.haloSales])
+    };
+  });
+}
+
+function num(v) { return parseFloat(v)||0; }
+function fmt(v,prefix='₹') {
+  if(v>=10000000) return prefix+(v/10000000).toFixed(2)+'Cr';
+  if(v>=100000) return prefix+(v/100000).toFixed(2)+'L';
+  if(v>=1000) return prefix+(v/1000).toFixed(1)+'K';
+  return prefix+Math.round(v).toLocaleString('en-IN');
+}
+function pct(v) { return (Math.round(v*10)/10)+'%'; }
+function agg(data, key) { return data.reduce((s,r)=>s+num(r[key]),0); }
+
+// FILTERS
+function buildFilters() {
+  const populate = (id, vals) => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">All</option>` + [...new Set(vals)].filter(Boolean).sort().map(v=>`<option value="${v}">${v}</option>`).join('');
+    if (cur) sel.value = cur;
+  };
+  populate('fCampaign', RAW.map(r=>r.campaign));
+  populate('fMatch', RAW.map(r=>r.match));
+  populate('fAdGroup', RAW.map(r=>r.adGroup));
+  populate('fCountry', RAW.map(r=>r.country));
+  const dates = RAW.map(r=>r.dateStr).filter(Boolean).sort();
+  if (dates.length) {
+    document.getElementById('fDateFrom').value = dates[0];
+    document.getElementById('fDateTo').value = dates[dates.length-1];
+    document.getElementById('fDateFrom').min = dates[0];
+    document.getElementById('fDateFrom').max = dates[dates.length-1];
+    document.getElementById('fDateTo').min = dates[0];
+    document.getElementById('fDateTo').max = dates[dates.length-1];
+  }
+  ['fCampaign','fMatch','fAdGroup','fCountry','fDateFrom','fDateTo','fAcos'].forEach(id=>{
+    document.getElementById(id).addEventListener('change', applyFilters);
+  });
+}
+
+function applyFilters() {
+  const camp=document.getElementById('fCampaign').value;
+  const match=document.getElementById('fMatch').value;
+  const ag=document.getElementById('fAdGroup').value;
+  const country=document.getElementById('fCountry').value;
+  const from=document.getElementById('fDateFrom').value;
+  const to=document.getElementById('fDateTo').value;
+  const acosF=document.getElementById('fAcos').value;
+  FILTERED = RAW.filter(r=>{
+    if(camp && r.campaign!==camp) return false;
+    if(match && r.match!==match) return false;
+    if(ag && r.adGroup!==ag) return false;
+    if(country && r.country!==country) return false;
+    if(from && r.dateStr && r.dateStr<from) return false;
+    if(to && r.dateStr && r.dateStr>to) return false;
+    if(acosF==='good' && r.acos>=40) return false;
+    if(acosF==='ok' && (r.acos<40||r.acos>70)) return false;
+    if(acosF==='bad' && r.acos<70) return false;
+    if(acosF==='zero' && r.orders>0) return false;
+    return true;
+  });
+  showActiveFilters();
+  renderAll();
+}
+
+function showActiveFilters() {
+  const chips = [];
+  const vals = {fCampaign:'Campaign',fMatch:'Match',fAdGroup:'Ad Group',fCountry:'Country',fAcos:'ACOS'};
+  Object.entries(vals).forEach(([id,label])=>{
+    const v=document.getElementById(id).value;
+    if(v) chips.push(`<span class="af-chip" onclick="clearFilter('${id}')">${label}: ${v} ✕</span>`);
+  });
+  const af = document.getElementById('activeFilters');
+  if(chips.length){af.style.display='flex';af.innerHTML=chips.join('');}
+  else{af.style.display='none';}
+}
+function clearFilter(id){document.getElementById(id).value='';applyFilters();}
+function resetFilters(){
+  ['fCampaign','fMatch','fAdGroup','fCountry','fAcos'].forEach(id=>document.getElementById(id).value='');
+  if(RAW.length){
+    const dates=RAW.map(r=>r.dateStr).filter(Boolean).sort();
+    document.getElementById('fDateFrom').value=dates[0];
+    document.getElementById('fDateTo').value=dates[dates.length-1];
+  }
+  FILTERED=[...RAW]; showActiveFilters(); renderAll();
+}
+
+// RENDER ALL
+function renderAll() {
+  renderSummaryStrip();
+  renderKPIs();
+  renderOverviewTab();
+  renderPerformanceTab();
+  renderWasteTab();
+  renderCampaignsTab();
+  renderTermsTable();
+  renderNgrams();
+  renderDeepAnalysis();
+}
+
+// SUMMARY STRIP
+function renderSummaryStrip() {
+  const s=agg(FILTERED,'spend'), sa=agg(FILTERED,'sales'), o=agg(FILTERED,'orders');
+  const acos=sa>0?s/sa*100:0;
+  const dates=[...new Set(FILTERED.map(r=>r.dateStr).filter(Boolean))].sort();
+  document.getElementById('summaryStrip').innerHTML = [
+    {l:'Date Range',v:dates.length?(dates[0]+' → '+dates[dates.length-1]):'—'},
+    {l:'Filtered Rows',v:FILTERED.length.toLocaleString()},
+    {l:'Total Spend',v:fmt(s)},
+    {l:'Total Sales',v:fmt(sa)},
+    {l:'Orders',v:o.toLocaleString()},
+    {l:'ACOS',v:pct(acos)},
+    {l:'Campaigns',v:new Set(FILTERED.map(r=>r.campaign)).size},
+    {l:'Unique Terms',v:new Set(FILTERED.map(r=>r.term.toLowerCase())).size.toLocaleString()}
+  ].map(i=>`<div class="strip-item"><div class="strip-label">${i.l}</div><div class="strip-value">${i.v}</div></div>`).join('');
+}
+
+// KPIs
+function renderKPIs() {
+  const d=FILTERED;
+  const spend=agg(d,'spend'), sales=agg(d,'sales'), orders=agg(d,'orders');
+  const clicks=agg(d,'clicks'), impr=agg(d,'impr');
+  const nonConv=d.filter(r=>r.orders===0);
+  const wastedSpend=nonConv.reduce((s,r)=>s+r.spend,0);
+  const acos=sales>0?spend/sales*100:0;
+  const roas=spend>0?sales/spend:0;
+  const ctr=impr>0?clicks/impr*100:0;
+  const cvr=clicks>0?orders/clicks*100:0;
+  const avgCpc=clicks>0?spend/clicks:0;
+  const wastePct=spend>0?wastedSpend/spend*100:0;
+  const avgOrderVal=orders>0?sales/orders:0;
+
+  const kpis=[
+    {l:'Total Spend',v:fmt(spend),sub:`${d.length} records`,icon:'💰',color:'var(--accent)',delta:'',dc:'neutral'},
+    {l:'Total Sales (14d)',v:fmt(sales),sub:`Avg order: ${fmt(avgOrderVal)}`,icon:'📈',color:'var(--accent)',delta:'',dc:'neutral'},
+    {l:'Overall ACOS',v:pct(acos),sub:'Target: <40%',icon:'🎯',color:acos<40?'var(--green)':acos<70?'var(--amber)':'var(--red)',delta:acos<40?'▼ Efficient':acos<70?'◆ Moderate':'▲ High',dc:acos<40?'pos':acos<70?'neutral':'neg'},
+    {l:'ROAS',v:roas.toFixed(2)+'x',sub:'Higher is better',icon:'💹',color:roas>=3?'var(--green)':roas>=1.5?'var(--amber)':'var(--red)',delta:roas>=3?'▲ Strong':roas>=1.5?'◆ Moderate':'▼ Weak',dc:roas>=3?'pos':roas>=1.5?'neutral':'neg'},
+    {l:'Total Orders',v:orders.toLocaleString(),sub:`${agg(d,'units').toLocaleString()} units`,icon:'📦',color:'var(--blue)',delta:'',dc:'neutral'},
+    {l:'Avg CPC',v:fmt(avgCpc,'₹'),sub:`${clicks.toLocaleString()} clicks`,icon:'🖱️',color:'var(--purple)',delta:'',dc:'neutral'},
+    {l:'CTR',v:pct(ctr),sub:`${impr.toLocaleString()} impressions`,icon:'👁️',color:'var(--amber)',delta:'',dc:'neutral'},
+    {l:'CVR',v:pct(cvr),sub:'Click-to-order rate',icon:'🔄',color:cvr>5?'var(--green)':cvr>2?'var(--amber)':'var(--red)',delta:'',dc:'neutral'},
+    {l:'Wasted Spend',v:fmt(wastedSpend),sub:`${pct(wastePct)} of budget`,icon:'🚫',color:wastePct>50?'var(--red)':wastePct>30?'var(--amber)':'var(--green)',delta:pct(wastePct)+' waste',dc:wastePct>50?'neg':wastePct>30?'neutral':'pos'},
+    {l:'Non-Converting',v:nonConv.length.toLocaleString(),sub:'Terms needing negatives',icon:'⚠️',color:'var(--red)',delta:'',dc:'neg'}
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k=>`
+    <div class="kpi-card" style="--kpi-color:${k.color}">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-label">${k.l}</div>
+      <div class="kpi-value" style="color:${k.color}">${k.v}</div>
+      ${k.delta?`<div class="kpi-delta ${k.dc}">${k.delta}</div>`:''}
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+// CHART HELPERS
+function dc(id){if(CHARTS[id]){CHARTS[id].destroy();delete CHARTS[id];}}
+const chartDefaults = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+  scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+          y:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}}}
+};
+
+// OVERVIEW
+function renderOverviewTab() {
+  // Timeline
+  const byDate={};
+  FILTERED.forEach(r=>{
+    if(!r.dateStr) return;
+    if(!byDate[r.dateStr]) byDate[r.dateStr]={spend:0,sales:0,orders:0,clicks:0};
+    byDate[r.dateStr].spend+=r.spend; byDate[r.dateStr].sales+=r.sales;
+    byDate[r.dateStr].orders+=r.orders; byDate[r.dateStr].clicks+=r.clicks;
+  });
+  const dates=Object.keys(byDate).sort();
+  dc('timelineChart');
+  CHARTS.timelineChart=new Chart(document.getElementById('timelineChart'),{
+    type:'line',
+    data:{labels:dates,datasets:[
+      {label:'Spend',data:dates.map(d=>Math.round(byDate[d].spend)),borderColor:'#ff6b6b',backgroundColor:'rgba(255,107,107,.08)',fill:true,tension:.4,pointRadius:2,borderWidth:2},
+      {label:'Sales',data:dates.map(d=>Math.round(byDate[d].sales)),borderColor:'#00e5a0',backgroundColor:'rgba(0,229,160,.08)',fill:true,tension:.4,pointRadius:2,borderWidth:2}
+    ]},
+    options:{...chartDefaults,plugins:{legend:{display:true,labels:{color:'#8892a4',font:{size:11},boxWidth:10}},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},scales:{x:{ticks:{color:'#5a6275',font:{size:9},maxRotation:30},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  // Match Pie
+  const matchMap={};
+  FILTERED.forEach(r=>{const m=r.match||'-';if(!matchMap[m])matchMap[m]=0;matchMap[m]+=r.spend;});
+  const ml=Object.keys(matchMap), mv=ml.map(m=>Math.round(matchMap[m]));
+  dc('matchPieChart');
+  CHARTS.matchPieChart=new Chart(document.getElementById('matchPieChart'),{
+    type:'doughnut',
+    data:{labels:ml,datasets:[{data:mv,backgroundColor:COLORS.slice(0,ml.length),borderWidth:0,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:12,boxWidth:10}},tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)}`}}}}
+  });
+
+  // Match ACOS
+  const macosMap={};
+  FILTERED.forEach(r=>{
+    const m=r.match||'-';
+    if(!macosMap[m])macosMap[m]={spend:0,sales:0};
+    macosMap[m].spend+=r.spend; macosMap[m].sales+=r.sales;
+  });
+  const mml=Object.keys(macosMap);
+  const macosVals=mml.map(m=>macosMap[m].sales>0?Math.round(macosMap[m].spend/macosMap[m].sales*100):0);
+  dc('matchAcosChart');
+  CHARTS.matchAcosChart=new Chart(document.getElementById('matchAcosChart'),{
+    type:'bar',data:{labels:mml,datasets:[{data:macosVals,backgroundColor:macosVals.map(v=>v<40?'#00e5a0':v<70?'#ffd166':'#ff6b6b'),borderRadius:6}]},
+    options:{...chartDefaults,plugins:{tooltip:{callbacks:{label:c=>` ACOS: ${c.raw}%`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{display:false}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  // CTR vs CVR
+  const matchCtrCvr={};
+  FILTERED.forEach(r=>{
+    const m=r.match||'-';
+    if(!matchCtrCvr[m])matchCtrCvr[m]={impr:0,clicks:0,orders:0};
+    matchCtrCvr[m].impr+=r.impr; matchCtrCvr[m].clicks+=r.clicks; matchCtrCvr[m].orders+=r.orders;
+  });
+  const mcc=Object.keys(matchCtrCvr);
+  dc('ctrCvrChart');
+  CHARTS.ctrCvrChart=new Chart(document.getElementById('ctrCvrChart'),{
+    type:'bar',
+    data:{labels:mcc,datasets:[
+      {label:'CTR%',data:mcc.map(m=>+(matchCtrCvr[m].impr>0?matchCtrCvr[m].clicks/matchCtrCvr[m].impr*100:0).toFixed(2)),backgroundColor:'#4ecdc4',borderRadius:4},
+      {label:'CVR%',data:mcc.map(m=>+(matchCtrCvr[m].clicks>0?matchCtrCvr[m].orders/matchCtrCvr[m].clicks*100:0).toFixed(2)),backgroundColor:'#a78bfa',borderRadius:4}
+    ]},
+    options:{...chartDefaults,plugins:{legend:{display:true,labels:{color:'#8892a4',font:{size:10},boxWidth:10}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{display:false}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  // Order dist donut
+  const converting=FILTERED.filter(r=>r.orders>0).length;
+  const nonConvCount=FILTERED.length-converting;
+  dc('orderDistChart');
+  CHARTS.orderDistChart=new Chart(document.getElementById('orderDistChart'),{
+    type:'doughnut',data:{labels:['Converting','Non-converting'],datasets:[{data:[converting,nonConvCount],backgroundColor:['#00e5a0','#ff6b6b'],borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:'#8892a4',font:{size:11},boxWidth:10}},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw.toLocaleString()} terms (${Math.round(c.raw/(converting+nonConvCount)*100)}%)`}}}}
+  });
+}
+
+// PERFORMANCE
+function renderPerformanceTab() {
+  const byDate={};
+  FILTERED.forEach(r=>{
+    if(!r.dateStr) return;
+    if(!byDate[r.dateStr])byDate[r.dateStr]={spend:0,sales:0,clicks:0,impr:0,cpcSum:0,cpcN:0};
+    byDate[r.dateStr].spend+=r.spend; byDate[r.dateStr].sales+=r.sales;
+    byDate[r.dateStr].clicks+=r.clicks; byDate[r.dateStr].impr+=r.impr;
+    if(r.cpc>0){byDate[r.dateStr].cpcSum+=r.cpc;byDate[r.dateStr].cpcN++;}
+  });
+  const dates=Object.keys(byDate).sort();
+
+  dc('acosTimeChart');
+  CHARTS.acosTimeChart=new Chart(document.getElementById('acosTimeChart'),{
+    type:'line',data:{labels:dates,datasets:[{label:'ACOS%',data:dates.map(d=>{const x=byDate[d];return x.sales>0?+(x.spend/x.sales*100).toFixed(1):null;}),borderColor:'#ffd166',backgroundColor:'rgba(255,209,102,.08)',fill:true,tension:.4,pointRadius:2,borderWidth:2,spanGaps:true}]},
+    options:{...chartDefaults,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ACOS: ${c.raw}%`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:9},maxRotation:30},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  dc('cpcTimeChart');
+  CHARTS.cpcTimeChart=new Chart(document.getElementById('cpcTimeChart'),{
+    type:'line',data:{labels:dates,datasets:[{label:'Avg CPC',data:dates.map(d=>{const x=byDate[d];return x.cpcN>0?+(x.cpcSum/x.cpcN).toFixed(2):null;}),borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.08)',fill:true,tension:.4,pointRadius:2,borderWidth:2,spanGaps:true}]},
+    options:{...chartDefaults,plugins:{tooltip:{callbacks:{label:c=>` CPC: ₹${c.raw}`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:9},maxRotation:30},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>'₹'+v},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  dc('impClickChart');
+  CHARTS.impClickChart=new Chart(document.getElementById('impClickChart'),{
+    type:'bar',data:{labels:dates.slice(-20),datasets:[
+      {label:'Impressions',data:dates.slice(-20).map(d=>Math.round(byDate[d].impr/100)),backgroundColor:'rgba(78,205,196,.4)',borderRadius:3},
+      {label:'Clicks ×100',data:dates.slice(-20).map(d=>byDate[d].clicks),backgroundColor:'#4ecdc4',borderRadius:3}
+    ]},
+    options:{...chartDefaults,plugins:{legend:{display:true,labels:{color:'#8892a4',font:{size:10},boxWidth:10}}},scales:{x:{ticks:{color:'#5a6275',font:{size:9},maxRotation:45},grid:{display:false}},y:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  // ROAS by top campaigns
+  const campRoas={};
+  FILTERED.forEach(r=>{if(!campRoas[r.campaign])campRoas[r.campaign]={spend:0,sales:0};campRoas[r.campaign].spend+=r.spend;campRoas[r.campaign].sales+=r.sales;});
+  const topCamps=Object.entries(campRoas).filter(([,v])=>v.spend>0).sort((a,b)=>b[1].spend-a[1].spend).slice(0,10);
+  const roasVals=topCamps.map(([,v])=>v.spend>0?+(v.sales/v.spend).toFixed(2):0);
+  dc('roasChart');
+  CHARTS.roasChart=new Chart(document.getElementById('roasChart'),{
+    type:'bar',data:{labels:topCamps.map(([n])=>n.substring(0,20)),datasets:[{data:roasVals,backgroundColor:roasVals.map(v=>v>=3?'#00e5a0':v>=1?'#ffd166':'#ff6b6b'),borderRadius:6}]},
+    options:{...chartDefaults,indexAxis:'y',plugins:{tooltip:{callbacks:{label:c=>` ROAS: ${c.raw}x`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#5a6275',font:{size:10}}}}}
+  });
+  const h=Math.max(240,topCamps.length*36+60);
+  document.getElementById('roasChart').parentElement.style.height=h+'px';
+}
+
+// WASTE
+function renderWasteTab() {
+  const spend=agg(FILTERED,'spend');
+  const nonConv=FILTERED.filter(r=>r.orders===0);
+  const wastedSpend=nonConv.reduce((s,r)=>s+r.spend,0);
+  const wastePct=spend>0?wastedSpend/spend*100:0;
+  const wPct=Math.min(100,Math.round(wastePct));
+  document.getElementById('wasteMeter').innerHTML=`
+    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+      <span style="color:var(--red);font-weight:600">Wasted: ${fmt(wastedSpend)} (${pct(wastePct)})</span>
+      <span style="color:var(--green)">Efficient: ${fmt(spend-wastedSpend)} (${pct(100-wastePct)})</span>
+    </div>
+    <div class="waste-bar-wrap">
+      <div class="waste-bar-fill" style="width:${wPct}%"><span class="waste-pct-label">${pct(wastePct)}</span></div>
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-top:6px">${nonConv.length.toLocaleString()} search terms with spend but zero orders. Add as negative keywords to recover budget.</div>`;
+
+  // By match type
+  const wByMatch={};
+  nonConv.forEach(r=>{if(!wByMatch[r.match])wByMatch[r.match]=0;wByMatch[r.match]+=r.spend;});
+  const wml=Object.keys(wByMatch).sort((a,b)=>wByMatch[b]-wByMatch[a]);
+  dc('wasteByMatchChart');
+  CHARTS.wasteByMatchChart=new Chart(document.getElementById('wasteByMatchChart'),{
+    type:'doughnut',data:{labels:wml,datasets:[{data:wml.map(m=>Math.round(wByMatch[m])),backgroundColor:['#ff6b6b','#ffd166','#a78bfa','#4ecdc4','#00e5a0'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'bottom',labels:{color:'#8892a4',font:{size:10},boxWidth:8}},tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)}`}}}}
+  });
+
+  // Top wasted terms chart
+  const termWaste={};
+  nonConv.forEach(r=>{const t=r.term.toLowerCase();if(!termWaste[t])termWaste[t]={spend:0,clicks:0};termWaste[t].spend+=r.spend;termWaste[t].clicks+=r.clicks;});
+  const tw=Object.entries(termWaste).sort((a,b)=>b[1].spend-a[1].spend).slice(0,10);
+  const twH=Math.max(240,tw.length*32+60);
+  document.getElementById('topWasteChart').parentElement.style.height=twH+'px';
+  dc('topWasteChart');
+  CHARTS.topWasteChart=new Chart(document.getElementById('topWasteChart'),{
+    type:'bar',data:{labels:tw.map(([t])=>t.substring(0,28)),datasets:[{data:tw.map(([,v])=>Math.round(v.spend)),backgroundColor:'rgba(255,107,107,.7)',borderRadius:4,borderSkipped:false}]},
+    options:{...chartDefaults,indexAxis:'y',plugins:{tooltip:{callbacks:{label:c=>` ₹${c.raw.toLocaleString()}`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#8892a4',font:{size:10}}}}}
+  });
+
+  // Waste table
+  const wasteData = nonConv.filter(r=>r.spend>0);
+  const grouped={};
+  wasteData.forEach(r=>{
+    const key=r.term+'|'+r.campaign+'|'+r.match;
+    if(!grouped[key]) grouped[key]={term:r.term,campaign:r.campaign,match:r.match,spend:0,clicks:0,impr:0};
+    grouped[key].spend+=r.spend; grouped[key].clicks+=r.clicks; grouped[key].impr+=r.impr;
+  });
+  window._wasteRows = Object.values(grouped).sort((a,b)=>b.spend-a.spend);
+  renderWasteTablePage();
+}
+
+function filterWasteTable() {
+  const q=document.getElementById('wasteSearch').value.toLowerCase();
+  wastePage=1; renderWasteTablePage(q);
+}
+function renderWasteTablePage(q='') {
+  const rows=(window._wasteRows||[]).filter(r=>!q||r.term.toLowerCase().includes(q));
+  const total=rows.length, pages=Math.ceil(total/wastePerPage);
+  const slice=rows.slice((wastePage-1)*wastePerPage,wastePage*wastePerPage);
+  document.getElementById('wasteTbody').innerHTML=slice.map(r=>`<tr>
+    <td title="${r.term}">${r.term.substring(0,45)}</td>
+    <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis">${r.campaign.substring(0,30)}</td>
+    <td><span class="pill ${r.match==='BROAD'?'amber':r.match==='EXACT'?'blue':r.match==='PHRASE'?'purple':'blue'}">${r.match}</span></td>
+    <td style="color:var(--red);font-weight:600">${fmt(r.spend)}</td>
+    <td>${r.clicks.toLocaleString()}</td>
+    <td>${r.impr.toLocaleString()}</td>
+    <td><span class="pill red">Add Negative</span></td>
+  </tr>`).join('');
+  document.getElementById('wastePagination').innerHTML=`<div class="page-info">Showing ${((wastePage-1)*wastePerPage+1)}–${Math.min(wastePage*wastePerPage,total)} of ${total}</div>
+    <div class="page-btns">
+      <button class="page-btn" onclick="wastePage=Math.max(1,wastePage-1);renderWasteTablePage('${q}')" ${wastePage<=1?'disabled':''}>← Prev</button>
+      ${[...Array(Math.min(5,pages))].map((_,i)=>`<button class="page-btn ${wastePage===i+1?'active':''}" onclick="wastePage=${i+1};renderWasteTablePage('${q}')">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="wastePage=Math.min(${pages},wastePage+1);renderWasteTablePage('${q}')" ${wastePage>=pages?'disabled':''}>Next →</button>
+    </div>`;
+}
+
+// CAMPAIGNS
+function renderCampaignsTab() {
+  const campMap={};
+  FILTERED.forEach(r=>{
+    if(!campMap[r.campaign])campMap[r.campaign]={spend:0,sales:0,orders:0,clicks:0,impr:0,units:0};
+    campMap[r.campaign].spend+=r.spend; campMap[r.campaign].sales+=r.sales;
+    campMap[r.campaign].orders+=r.orders; campMap[r.campaign].clicks+=r.clicks;
+    campMap[r.campaign].impr+=r.impr; campMap[r.campaign].units+=r.units;
+  });
+  window._campData=campMap;
+  const camps=Object.entries(campMap).sort((a,b)=>b[1].spend-a[1].spend);
+
+  const top15=camps.slice(0,15);
+  const acosVals=top15.map(([,v])=>v.sales>0?+(v.spend/v.sales*100).toFixed(1):999);
+  const h=Math.max(300,top15.length*34+60);
+  document.getElementById('campAcosChart').parentElement.style.height=h+'px';
+  dc('campAcosChart');
+  CHARTS.campAcosChart=new Chart(document.getElementById('campAcosChart'),{
+    type:'bar',data:{labels:top15.map(([n])=>n.substring(0,22)),datasets:[{data:acosVals,backgroundColor:acosVals.map(v=>v<40?'#00e5a0':v<70?'#ffd166':v<200?'#ff6b6b':'#5a2222'),borderRadius:5}]},
+    options:{...chartDefaults,indexAxis:'y',plugins:{tooltip:{callbacks:{label:c=>` ACOS: ${c.raw===999?'∞':c.raw+'%'}`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#8892a4',font:{size:10}}}}}
+  });
+
+  const top8=camps.slice(0,8);
+  dc('campSpendPie');
+  CHARTS.campSpendPie=new Chart(document.getElementById('campSpendPie'),{
+    type:'pie',data:{labels:top8.map(([n])=>n.substring(0,18)),datasets:[{data:top8.map(([,v])=>Math.round(v.spend)),backgroundColor:COLORS.slice(0,8),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#8892a4',font:{size:10},padding:8,boxWidth:10}},tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)}`}}}}
+  });
+
+  window._campRows=camps; renderCampTable();
+}
+
+function filterCampTable(){renderCampTable();}
+function renderCampTable(q='') {
+  const search=(document.getElementById('campSearch')||{}).value||q;
+  const rows=(window._campRows||[]).filter(([n])=>!search||n.toLowerCase().includes(search.toLowerCase()));
+  document.getElementById('campTbody').innerHTML=rows.map(([name,v])=>{
+    const acos=v.sales>0?+(v.spend/v.sales*100).toFixed(1):999;
+    const roas=v.spend>0?+(v.sales/v.spend).toFixed(2):0;
+    const ctr=v.impr>0?+(v.clicks/v.impr*100).toFixed(2):0;
+    const cvr=v.clicks>0?+(v.orders/v.clicks*100).toFixed(2):0;
+    const cls=acos<40?'green':acos<70?'amber':acos<200?'red':'red';
+    const label=acos<40?'Efficient':acos<70?'Moderate':acos<999?'High ACOS':'No Sales';
+    return `<tr>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:500" title="${name}">${name.substring(0,30)}</td>
+      <td style="color:var(--red)">${fmt(v.spend)}</td>
+      <td style="color:var(--green)">${fmt(v.sales)}</td>
+      <td>${v.orders.toLocaleString()}</td>
+      <td>${acos===999?'∞':pct(acos)}</td>
+      <td>${roas.toFixed(2)}x</td>
+      <td>${pct(ctr)}</td>
+      <td>${pct(cvr)}</td>
+      <td><span class="pill ${cls}">${label}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// TERMS TABLE
+function renderTermsTable() {
+  const q=(document.getElementById('termSearch')||{}).value||'';
+  const sortBy=(document.getElementById('termSortBy')||{}).value||'spend';
+  const grouped={};
+  FILTERED.forEach(r=>{
+    const t=r.term.toLowerCase();
+    if(!grouped[t])grouped[t]={term:r.term,campaign:r.campaign,impr:0,clicks:0,spend:0,sales:0,orders:0};
+    grouped[t].impr+=r.impr; grouped[t].clicks+=r.clicks; grouped[t].spend+=r.spend;
+    grouped[t].sales+=r.sales; grouped[t].orders+=r.orders;
+  });
+  let rows=Object.values(grouped).filter(r=>!q||r.term.toLowerCase().includes(q.toLowerCase()));
+  rows.sort((a,b)=>{
+    if(sortBy==='acos'){const aa=a.sales>0?a.spend/a.sales:999,ba=b.sales>0?b.spend/b.sales:999;return ba-aa;}
+    return b[sortBy]-a[sortBy];
+  });
+  window._termRows=rows;
+  const total=rows.length, pages=Math.ceil(total/termsPerPage);
+  const slice=rows.slice((termPage-1)*termsPerPage,termPage*termsPerPage);
+
+  document.getElementById('termsTbody').innerHTML=slice.map(r=>{
+    const acos=r.sales>0?+(r.spend/r.sales*100).toFixed(1):999;
+    const cvr=r.clicks>0?+(r.orders/r.clicks*100).toFixed(2):0;
+    const acosClass=acos<40?'green':acos<70?'amber':acos<200?'red':'red';
+    const intent=r.orders>0?'Converting':'Non-converting';
+    const intentClass=r.orders>0?'green':'red';
+    return `<tr>
+      <td title="${r.term}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${r.term.substring(0,40)}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;color:var(--text2)">${r.campaign.substring(0,25)}</td>
+      <td>${r.impr.toLocaleString()}</td>
+      <td>${r.clicks.toLocaleString()}</td>
+      <td style="color:var(--red)">${fmt(r.spend)}</td>
+      <td style="color:var(--green)">${fmt(r.sales)}</td>
+      <td style="font-weight:600">${r.orders}</td>
+      <td><span class="pill ${acosClass}">${acos===999?'∞':pct(acos)}</span></td>
+      <td>${pct(cvr)}</td>
+      <td><span class="pill ${intentClass}">${intent}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Top terms chart
+  const top10=rows.filter(r=>r.orders>0).sort((a,b)=>b.orders-a.orders).slice(0,10);
+  const th=Math.max(240,top10.length*34+60);
+  document.getElementById('topTermsChart').parentElement.style.height=th+'px';
+  dc('topTermsChart');
+  CHARTS.topTermsChart=new Chart(document.getElementById('topTermsChart'),{
+    type:'bar',data:{labels:top10.map(r=>r.term.substring(0,28)),datasets:[{label:'Orders',data:top10.map(r=>r.orders),backgroundColor:'#00e5a0',borderRadius:4},{label:'Spend (÷100)',data:top10.map(r=>+(r.spend/100).toFixed(0)),backgroundColor:'rgba(255,107,107,.5)',borderRadius:4}]},
+    options:{...chartDefaults,indexAxis:'y',plugins:{legend:{display:true,labels:{color:'#8892a4',font:{size:10},boxWidth:8}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#8892a4',font:{size:10}}}}}
+  });
+
+  // Scatter
+  const scatterData=rows.slice(0,40).map(r=>({x:+r.spend.toFixed(0),y:+r.sales.toFixed(0),label:r.term.substring(0,20)}));
+  dc('scatterChart');
+  CHARTS.scatterChart=new Chart(document.getElementById('scatterChart'),{
+    type:'scatter',data:{datasets:[{label:'Terms',data:scatterData,backgroundColor:scatterData.map(p=>p.y>p.x*2?'#00e5a0':p.y>p.x?'#ffd166':'#ff6b6b'),pointRadius:5,pointHoverRadius:8}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>` ${c.raw.label}: Spend ${fmt(c.raw.x)} | Sales ${fmt(c.raw.y)}`}},legend:{display:false}},scales:{x:{ticks:{color:'#5a6275',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'},title:{display:true,text:'Spend',color:'#5a6275',font:{size:10}}},y:{ticks:{color:'#5a6275',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'},title:{display:true,text:'Sales',color:'#5a6275',font:{size:10}}}}}
+  });
+
+  document.getElementById('termsPagination').innerHTML=`<div class="page-info">Showing ${((termPage-1)*termsPerPage+1)}–${Math.min(termPage*termsPerPage,total)} of ${total} terms</div>
+    <div class="page-btns">
+      <button class="page-btn" onclick="termPage=Math.max(1,termPage-1);renderTermsTable()" ${termPage<=1?'disabled':''}>← Prev</button>
+      ${[...Array(Math.min(5,pages))].map((_,i)=>`<button class="page-btn ${termPage===i+1?'active':''}" onclick="termPage=${i+1};renderTermsTable()">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="termPage=Math.min(${pages},termPage+1);renderTermsTable()" ${termPage>=pages?'disabled':''}>Next →</button>
+    </div>`;
+}
+
+// NGRAMS
+function renderNgrams() {
+  const words={}, bigrams={}, trigrams={};
+  FILTERED.forEach(r=>{
+    const toks=String(r.term).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOPWORDS.has(w));
+    toks.forEach(w=>{words[w]=(words[w]||0)+1});
+    for(let i=0;i<toks.length-1;i++){const b=toks[i]+' '+toks[i+1];bigrams[b]=(bigrams[b]||0)+1}
+    for(let i=0;i<toks.length-2;i++){const t=toks[i]+' '+toks[i+1]+' '+toks[i+2];trigrams[t]=(trigrams[t]||0)+1}
+  });
+  const top1=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const top2=Object.entries(bigrams).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const top3=Object.entries(trigrams).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  const makeBar=(id,data,color)=>{
+    dc(id);
+    CHARTS[id]=new Chart(document.getElementById(id),{
+      type:'bar',data:{labels:data.map(([w])=>w),datasets:[{data:data.map(([,n])=>n),backgroundColor:color,borderRadius:4}]},
+      options:{...chartDefaults,indexAxis:'y',plugins:{tooltip:{callbacks:{label:c=>` Count: ${c.raw}`}}},scales:{x:{ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#8892a4',font:{size:10}}}}}
+    });
+    document.getElementById(id).parentElement.style.height=Math.max(220,data.length*26+60)+'px';
+  };
+  makeBar('ngram1Chart',top1,'rgba(0,229,160,.7)');
+  makeBar('ngram2Chart',top2,'rgba(78,205,196,.7)');
+  makeBar('ngram3Chart',top3,'rgba(167,139,250,.7)');
+
+  // Cloud
+  document.getElementById('ngramCloud').innerHTML='<div style="margin-bottom:10px">' +
+    top1.slice(0,20).map(([w,c])=>{
+      const size=Math.round(11+c/top1[0][1]*10);
+      const opacity=0.5+c/top1[0][1]*0.5;
+      return `<span class="ngram-tag" style="font-size:${size}px;opacity:${opacity}" onclick="document.getElementById('termSearch').value='${w}';switchTabById('terms');renderTermsTable()">${w}<span class="ngram-count">${c}</span></span>`;
+    }).join('') + '</div>' +
+    '<div>' + top2.slice(0,12).map(([w,c])=>
+      `<span class="ngram-tag" onclick="document.getElementById('termSearch').value='${w}';switchTabById('terms');renderTermsTable()">${w}<span class="ngram-count">${c}</span></span>`
+    ).join('') + '</div>';
+}
+
+// DEEP ANALYSIS
+function renderDeepAnalysis() {
+  const spend=agg(FILTERED,'spend'), sales=agg(FILTERED,'sales'), orders=agg(FILTERED,'orders');
+  const clicks=agg(FILTERED,'clicks'), impr=agg(FILTERED,'impr');
+  const acos=sales>0?spend/sales*100:0;
+  const roas=spend>0?sales/spend:0;
+  const nonConv=FILTERED.filter(r=>r.orders===0);
+  const wastedSpend=nonConv.reduce((s,r)=>s+r.spend,0);
+  const wastePct=spend>0?wastedSpend/spend*100:0;
+  const cvr=clicks>0?orders/clicks*100:0;
+  const ctr=impr>0?clicks/impr*100:0;
+
+  // Score calculation
+  let score=100;
+  if(acos>70) score-=25; else if(acos>50) score-=15; else if(acos>40) score-=8;
+  if(wastePct>50) score-=20; else if(wastePct>35) score-=12; else if(wastePct>25) score-=6;
+  if(roas<1) score-=20; else if(roas<2) score-=10; else if(roas<3) score-=5;
+  if(cvr<2) score-=10; else if(cvr<4) score-=5;
+  if(ctr<0.5) score-=5;
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  const scoreColor=score>=70?'#00e5a0':score>=45?'#ffd166':'#ff6b6b';
+  const scoreLabel=score>=70?'Good':score>=45?'Needs Work':'Critical';
+
+  const r=100,cx=50,cy=50,sw=8;
+  const circ=2*Math.PI*r*0.4;
+  const filled=circ*(score/100);
+  document.getElementById('scoreArea').innerHTML=`
+    <div class="score-ring-wrap">
+      <svg viewBox="0 0 100 100" width="100" height="100">
+        <circle cx="${cx}" cy="${cy}" r="38" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${sw}"/>
+        <circle cx="${cx}" cy="${cy}" r="38" fill="none" stroke="${scoreColor}" stroke-width="${sw}" stroke-linecap="round"
+          stroke-dasharray="${2*Math.PI*38}" stroke-dashoffset="${2*Math.PI*38*(1-score/100)}" style="transition:stroke-dashoffset 1s"/>
+      </svg>
+      <div class="score-label"><div class="score-num" style="color:${scoreColor}">${score}</div><div class="score-sub">${scoreLabel}</div></div>
+    </div>
+    <div class="score-details">
+      <div class="score-row"><span class="sr-label">ACOS</span><span class="sr-val" style="color:${acos<40?'var(--green)':acos<70?'var(--amber)':'var(--red)'}">${pct(acos)}</span></div>
+      <div class="score-row"><span class="sr-label">ROAS</span><span class="sr-val" style="color:${roas>=3?'var(--green)':roas>=1.5?'var(--amber)':'var(--red)'}">${roas.toFixed(2)}x</span></div>
+      <div class="score-row"><span class="sr-label">Wasted Spend</span><span class="sr-val" style="color:${wastePct>40?'var(--red)':wastePct>25?'var(--amber)':'var(--green)'}">${pct(wastePct)}</span></div>
+      <div class="score-row"><span class="sr-label">CVR</span><span class="sr-val">${pct(cvr)}</span></div>
+      <div class="score-row"><span class="sr-label">CTR</span><span class="sr-val">${pct(ctr)}</span></div>
+    </div>`;
+
+  // Insights
+  const ins=[];
+  if(wastePct>40) ins.push({icon:'🔥',c:'red',t:'High Wasted Spend',d:`${pct(wastePct)} of budget (${fmt(wastedSpend)}) spent on zero-order terms. Immediately add top wasters as negative keywords.`});
+  else if(wastePct>25) ins.push({icon:'⚠️',c:'amber',t:'Moderate Waste',d:`${pct(wastePct)} (${fmt(wastedSpend)}) going to non-converting terms. Regular negative keyword cleanup recommended.`});
+  if(acos>70) ins.push({icon:'📉',c:'red',t:'ACOS Critical',d:`Overall ACOS of ${pct(acos)} is well above target. Focus budget on top converting terms and pause high-ACOS ad groups.`});
+  const broadMap={};FILTERED.forEach(r=>{if(!broadMap[r.match])broadMap[r.match]={spend:0,sales:0};broadMap[r.match].spend+=r.spend;broadMap[r.match].sales+=r.sales;});
+  const bSpend=(broadMap['BROAD']||{}).spend||0, bSales=(broadMap['BROAD']||{}).sales||0;
+  const broadAcos=bSales>0?bSpend/bSales*100:0;
+  if(broadAcos>80) ins.push({icon:'🎯',c:'amber',t:'Broad Match Draining Budget',d:`Broad match ACOS is ${pct(broadAcos)}. Shift budget from Broad to Exact/Phrase match for better control.`});
+  if(roas>=3) ins.push({icon:'⭐',c:'green',t:'Strong ROAS',d:`Overall ROAS of ${roas.toFixed(2)}x indicates healthy returns. Scale up top-performing campaigns.`});
+  const campMap2={};FILTERED.forEach(r=>{if(!campMap2[r.campaign])campMap2[r.campaign]={spend:0,sales:0};campMap2[r.campaign].spend+=r.spend;campMap2[r.campaign].sales+=r.sales;});
+  const topCamp=Object.entries(campMap2).filter(([,v])=>v.sales>0).map(([n,v])=>({n,acos:v.spend/v.sales*100})).sort((a,b)=>a.acos-b.acos)[0];
+  if(topCamp) ins.push({icon:'🚀',c:'green',t:`Best: ${topCamp.n.substring(0,25)}`,d:`This campaign has your lowest ACOS at ${pct(topCamp.acos)}. Consider increasing daily budget here.`});
+  if(cvr<3) ins.push({icon:'🔄',c:'amber',t:'Low Conversion Rate',d:`CVR of ${pct(cvr)} suggests listing or targeting issues. Review product listings and ensure targeting is intent-aligned.`});
+  ins.push({icon:'💡',c:'blue',t:'N-Gram Opportunity',d:`Use the N-Gram tab to find high-performing keyword patterns. Move exact match winners into dedicated exact match campaigns.`});
+
+  document.getElementById('insightList').innerHTML=ins.map(i=>`<li class="insight-item">
+    <div class="insight-icon ${i.c}">${i.icon}</div>
+    <div class="insight-text"><strong>${i.t}</strong><span>${i.d}</span></div>
+  </li>`).join('');
+
+  // Efficiency bubble chart
+  const matchData={};
+  FILTERED.forEach(r=>{
+    const m=r.match||'-';
+    if(!matchData[m])matchData[m]={spend:0,sales:0,orders:0,clicks:0};
+    matchData[m].spend+=r.spend;matchData[m].sales+=r.sales;matchData[m].orders+=r.orders;matchData[m].clicks+=r.clicks;
+  });
+  const bubbles=Object.entries(matchData).map(([m,v])=>({
+    x: v.clicks>0?+(v.orders/v.clicks*100).toFixed(2):0,
+    y: v.sales>0?+(v.spend/v.sales*100).toFixed(1):0,
+    r: Math.max(5,Math.sqrt(v.spend/500)),
+    label:m
+  }));
+  dc('efficiencyChart');
+  CHARTS.efficiencyChart=new Chart(document.getElementById('efficiencyChart'),{
+    type:'bubble',data:{datasets:bubbles.map((b,i)=>({label:b.label,data:[b],backgroundColor:COLORS[i]+'88',borderColor:COLORS[i],borderWidth:1.5}))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#8892a4',font:{size:10},boxWidth:8}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: CVR ${c.raw.x}% | ACOS ${c.raw.y}%`}}},scales:{x:{title:{display:true,text:'CVR %',color:'#5a6275',font:{size:10}},ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}},y:{title:{display:true,text:'ACOS %',color:'#5a6275',font:{size:10}},ticks:{color:'#5a6275',font:{size:10}},grid:{color:'rgba(255,255,255,.06)'}}}}
+  });
+
+  // Heatmap
+  const camps3=Object.entries(campMap2).sort((a,b)=>b[1].spend-a[1].spend).slice(0,8);
+  const buckets=['BROAD','EXACT','PHRASE','-'];
+  const hm={};
+  FILTERED.forEach(r=>{const key=r.campaign+'|'+r.match;if(!hm[key])hm[key]={spend:0,orders:0};hm[key].spend+=r.spend;hm[key].orders+=r.orders;});
+  const maxSpend=Math.max(...camps3.map(([c])=>buckets.map(b=>((hm[c+'|'+b]||{}).spend)||0)).flat(),1);
+  document.getElementById('heatmapGrid').innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:11px">
+    <tr><th style="padding:6px 10px;color:var(--text3);text-align:left;font-size:10px">Campaign</th>
+    ${buckets.map(b=>`<th style="padding:6px 8px;color:var(--text3);text-align:center;font-size:10px">${b}</th>`).join('')}</tr>
+    ${camps3.map(([c])=>`<tr>
+      <td style="padding:5px 10px;color:var(--text2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${c}">${c.substring(0,22)}</td>
+      ${buckets.map(b=>{const v=hm[c+'|'+b]||{spend:0,orders:0};const intensity=v.spend/maxSpend;const alpha=Math.round(intensity*180);return `<td style="text-align:center;padding:4px 8px"><div style="background:rgba(0,229,160,${intensity.toFixed(2)});border-radius:4px;padding:4px;font-size:10px;color:${intensity>0.5?'#000':'var(--text2)'}">${v.spend>0?fmt(v.spend):'—'}</div></td>`;}).join('')}
+    </tr>`).join('')}
+  </table>`;
+
+  // Recommendations
+  const recs=[];
+  if(wastePct>30) recs.push({pri:'High',tag:'Negative Keywords',txt:`Add top ${Math.min(20,nonConv.filter(r=>r.spend>0).length)} zero-order search terms as negative keywords. Estimated budget recovery: ${fmt(wastedSpend*0.9)}.`,color:'var(--red)'});
+  if(broadAcos>60) recs.push({pri:'High',tag:'Match Type Shift',txt:`Move Broad match budget to Exact/Phrase. Broad ACOS is ${pct(broadAcos)} — Phrase and Exact typically convert better.`,color:'var(--red)'});
+  if(topCamp&&topCamp.acos<30) recs.push({pri:'Medium',tag:'Scale Top Campaign',txt:`"${topCamp.n.substring(0,30)}" has ACOS ${pct(topCamp.acos)} — below target. Increase daily budget by 20–30% to capture more volume.`,color:'var(--amber)'});
+  recs.push({pri:'Medium',tag:'N-Gram Mining',txt:'Extract 2–3 word patterns from converting search terms and create dedicated exact match campaigns for them.',color:'var(--amber)'});
+  recs.push({pri:'Low',tag:'Bid Optimization',txt:'Review CPC bids for high-CVR terms. Underbidding on converters limits impression share. Use Target CPA bidding where possible.',color:'var(--green)'});
+  recs.push({pri:'Low',tag:'Search Term Harvesting',txt:`Move best-performing search terms from auto/broad campaigns into manual exact match campaigns for better control.`,color:'var(--green)'});
+
+  document.getElementById('recommendations').innerHTML=recs.map(r=>`<div style="display:flex;gap:14px;align-items:flex-start;padding:14px;background:var(--bg3);border-radius:var(--r2);border:1px solid var(--border)">
+    <div>
+      <span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;background:${r.color}22;color:${r.color};margin-bottom:6px">${r.pri} Priority</span>
+      <div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:4px">${r.tag}</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6">${r.txt}</div>
+    </div>
+  </div>`).join('');
+}
+
+// TABS
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+}
+function switchTabById(name) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b=>{if(b.textContent.toLowerCase().includes(name.toLowerCase()))b.classList.add('active');});
+}
+
+// SORT TABLE
+function sortTable(tblId, colIdx) {
+  const key = tblId+'_'+colIdx;
+  sortDir[key] = !sortDir[key];
+  const tbody = document.getElementById(tblId).querySelector('tbody');
+  const rows = [...tbody.querySelectorAll('tr')];
+  rows.sort((a,b)=>{
+    const at=a.cells[colIdx]?.innerText||'', bt=b.cells[colIdx]?.innerText||'';
+    const an=parseFloat(at.replace(/[^0-9.-]/g,''))||0, bn=parseFloat(bt.replace(/[^0-9.-]/g,''))||0;
+    const av=isNaN(an)?at:an, bv=isNaN(bn)?bt:bn;
+    return sortDir[key] ? (av>bv?1:-1) : (av<bv?1:-1);
+  });
+  rows.forEach(r=>tbody.appendChild(r));
+}
+
+function showLoading(msg='Loading...') {
+  document.getElementById('loadingOverlay').style.display='flex';
+  document.getElementById('loadingText').textContent=msg;
+}
+function hideLoading() { document.getElementById('loadingOverlay').style.display='none'; }
+</script>
+</body>
+</html>
